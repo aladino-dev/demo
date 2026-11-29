@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { API, api, getSession } from '../../shared/session.js';
 import { fromCents, toCents } from './util.js';
 import { Icon } from './ui.jsx';
+import Pic from '../../shared/Icon.jsx';
 
 const ACCEPT = 'image/jpeg,image/png,image/webp,application/pdf';
 const MAX_MB = 15;
@@ -115,7 +116,7 @@ export default function ImportMenu({ say, onDone }) {
             </button>
           </div>
         </div>
-        {toCheck > 0 && <div className="imp-note warn">⚠ {toCheck} ligne{toCheck > 1 ? 's' : ''} à vérifier (en jaune) : prix absent ou texte peu lisible. Les prix sont à saisir, l'IA ne les devine pas.</div>}
+        {toCheck > 0 && <div className="imp-note warn"><Pic name="alert" size={14} /> {toCheck} ligne{toCheck > 1 ? 's' : ''} à vérifier (en jaune) : prix absent ou texte peu lisible. Les prix sont à saisir, l'IA ne les devine pas.</div>}
         {blocking.length > 0 && <div className="imp-note bad">Il manque un nom ou un prix valide sur {blocking.length} produit{blocking.length > 1 ? 's' : ''} coché{blocking.length > 1 ? 's' : ''}.</div>}
         {notes.length > 0 && (
           <div className="imp-note">

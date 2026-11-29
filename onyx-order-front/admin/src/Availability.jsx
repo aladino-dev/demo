@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api } from '../../shared/session.js';
+import Icon from '../../shared/Icon.jsx';
 
 // « Qu'est-ce qui est épuisé aujourd'hui ? » : un grand bouton par produit, utilisable à la tablette ou au téléphone
 export default function Availability() {
@@ -29,7 +30,7 @@ export default function Availability() {
     <>
       <h2 className="pt">Disponibilité <small>Touchez un produit pour l'indiquer épuisé aujourd'hui</small></h2>
       <div className="bar">
-        <input className="search" placeholder="🔍 Chercher un produit…" value={filter} onChange={(e) => setFilter(e.target.value)} />
+        <input className="search" placeholder="Chercher un produit…" value={filter} onChange={(e) => setFilter(e.target.value)} />
       </div>
       <div className="chips">
         <button className={!onlyOut ? 'on' : ''} onClick={() => setOnlyOut(false)}>Tous ({total.length})</button>
@@ -46,14 +47,14 @@ export default function Availability() {
               {list.map((p) => (
                 <button key={p.id} className={`tile${p.sold_out ? ' out' : ''}`} onClick={() => toggle(p)} aria-pressed={!!p.sold_out}>
                   <span className="tn">{p.name}</span>
-                  <span className="ts">{p.sold_out ? '⛔ Épuisé' : '✔ Disponible'}</span>
+                  <span className="ts">{p.sold_out ? <><Icon name="ban" size={15} /> Épuisé</> : <><Icon name="check" size={15} stroke={2.4} /> Disponible</>}</span>
                 </button>
               ))}
             </div>
           </section>
         );
       })}
-      {onlyOut && !outCount && <p className="empty">Rien n'est épuisé. 🎉</p>}
+      {onlyOut && !outCount && <p className="empty">Rien n'est épuisé.</p>}
       {msg && <div className="toast" role="status">{msg}</div>}
     </>
   );

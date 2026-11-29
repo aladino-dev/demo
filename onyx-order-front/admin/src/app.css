@@ -94,3 +94,20 @@ body:has(.carte) .shell .page { max-width: none; }
   .tiles { grid-template-columns: 1fr 1fr; }
   .drawer { width: 100%; }
 }
+
+/* Icônes dessinées : alignement avec le texte */
+.nav .ic { display: grid; place-items: center; }
+.tile .ts, .alertbar, .chips button, .pt, .drawer .blk a, .drawer .blk span, .orow .pill { }
+.tile .ts { display: inline-flex; align-items: center; gap: 6px; }
+.alertbar svg, .blk svg, .chips svg, .top svg, .op-note svg, .imp-note svg { flex: none; vertical-align: -3px; }
+.chips button.ghost { display: inline-flex; align-items: center; gap: 6px; }
+.quick span { color: var(--accent); }
+.search { padding-left: 40px; background: #fff url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='%23999' stroke-width='2' stroke-linecap='round'><circle cx='11' cy='11' r='7'/><path d='M21 21l-4.3-4.3'/></svg>") 13px center no-repeat; }
+.drawer .x { display: grid; place-items: center; }
+.top button { display: inline-flex; align-items: center; gap: 6px; }
+
+/* Clients bloqués (fausses commandes) */
+.blist { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+.brow { display: flex; align-items: center; justify-content: space-between; gap: 10px; border: 1px solid var(--line); border-radius: 8px; padding: 12px; }
+.brow > div { min-width: 0; overflow-wrap: anywhere; }
+.brow button { flex: none; min-height: 40px; }

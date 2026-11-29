@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { eur, photoUrl } from '../lib/api';
 import { useCart } from '../lib/cart';
+import Icon from '../lib/Icon';
 
 // Photo en image de fond ; sans photo : pastille colorée avec l'initiale du nom
 function Photo({ src, className, name }) {
@@ -108,7 +109,7 @@ export default function Menu({ categories, canOrder }) {
     <>
       <nav className="tabs" aria-label="Catégories">
         <div className="wrap tabs-inner">
-          <button type="button" ref={openCategories} className="category-trigger" aria-haspopup="dialog"
+          <button type="button" ref={openCategories} className="category-trigger" aria-haspopup="dialog" aria-label="Catégories"
             onClick={() => categoryDialog.current?.showModal()}>
             <span className="category-grid-icon" aria-hidden="true" /><span className="category-label">Catégories</span>
           </button>
@@ -128,12 +129,19 @@ export default function Menu({ categories, canOrder }) {
           <button type="button" className="close" onClick={() => { categoryDialog.current?.close(); openCategories.current?.focus(); }}>Fermer</button>
         </div>
         <ul className="category-list">
-          {categories.map((c) => (
+          {categories.map((c) => {
+            const cover = c.products.find((p) => p.photo && !p.sold_out) || c.products.find((p) => p.photo);
+            return (
             <li key={c.id}>
               <button type="button" aria-current={active === c.slug ? 'location' : undefined}
-                onClick={() => { categoryDialog.current?.close(); goToCategory(c.slug, true); }}>{c.name}</button>
+                onClick={() => { categoryDialog.current?.close(); goToCategory(c.slug, true); }}>
+                <span className="category-thumbnail" aria-hidden="true">{cover ? <img src={photoUrl(cover.photo)} alt="" loading="lazy" /> : <Icon name="menu" />}</span>
+                <span className="category-entry"><strong>{c.name}</strong><small>{c.products.length} {c.products.length === 1 ? 'produit' : 'produits'}</small></span>
+                {active === c.slug && <Icon name="check" size={19} />}
+              </button>
             </li>
-          ))}
+            );
+          })}
         </ul>
       </dialog>
       <main id="menu" className="wrap menu">
@@ -165,7 +173,7 @@ export default function Menu({ categories, canOrder }) {
         ))}
         <div className="spacer" />
       </main>
-      {product && <ProductModal p={product} canOrder={canOrder} onClose={() => setProduct(null)} onAdd={(line) => { cart.add(line); setProduct(null); }} />}
+      {product && <ProductModal p={product} canOrder={canOrder} onClose={() => setProduct(null)} onAdd={(line) => { if (cart.add(line)) setProduct(null); }} />}
       {cart.ready && cart.count > 0 && (
         <div className="cartbar">
           <Link href="/commande" className="btn cartpill">
@@ -223,6 +231,30 @@ export function ProductModal({ p, canOrder, onClose, onAdd, initial, submitLabel
     document.body.style.overflow = 'hidden';
     return () => { document.removeEventListener('keydown', k); document.body.style.overflow = ''; };
   }, [onClose]);
+
+  // Clavier : tant que la fiche est ouverte, Tab / Maj+Tab restent dans la fiche ; à la fermeture, le focus revient où il était
+  useEffect(() => {
+    const before = document.activeElement;
+    const box = modalRef.current;
+    box?.focus({ preventScroll: true });
+    const focusables = () => [...(box?.querySelectorAll('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])') || [])]
+      .filter((el) => !el.disabled && el.getAttribute('aria-hidden') !== 'true' && el.offsetParent !== null);
+    const trap = (e) => {
+      if (e.key !== 'Tab' || !box) return;
+      const els = focusables();
+      if (!els.length) { e.preventDefault(); box.focus(); return; }
+      const first = els[0];
+      const last = els[els.length - 1];
+      const inside = box.contains(document.activeElement);
+      if (e.shiftKey && (!inside || document.activeElement === first || document.activeElement === box)) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && (!inside || document.activeElement === last)) { e.preventDefault(); first.focus(); }
+    };
+    document.addEventListener('keydown', trap);
+    return () => {
+      document.removeEventListener('keydown', trap);
+      if (before && typeof before.focus === 'function' && document.contains(before)) before.focus({ preventScroll: true });
+    };
+  }, []);
 
   // dernière commande de ce produit sur cet appareil (seulement les options encore valides)
   useEffect(() => {
@@ -330,13 +362,15 @@ export function ProductModal({ p, canOrder, onClose, onAdd, initial, submitLabel
     onAdd({ product_id: p.id, name: p.name, photo: p.photo || null, quantity: qty, options, labels, unit_cents: unit, note: cleanNote || undefined });
   };
 
+  // Une seule formulation pour toutes les listes d'options
   const rule = (g) => {
     const min = minimumChoices(g);
-    if (g.max === 1) return min ? 'Sélectionnez une option' : 'Une option au maximum';
-    if (g.max == null) return min ? `Sélectionnez au moins ${min === 1 ? 'une option' : `${min} options`}` : 'Plusieurs options possibles';
-    if (min === g.max) return `Sélectionnez ${min} options`;
-    return min ? `Sélectionnez de ${min} à ${g.max} options` : `Jusqu’à ${g.max} options`;
+    if (g.max === 1) return min ? 'Choisissez 1' : 'Choisissez 1 au maximum';
+    if (g.max == null) return min ? `Choisissez au moins ${min}` : 'Choisissez ce que vous voulez';
+    if (min === g.max) return `Choisissez ${min}`;
+    return min ? `Choisissez de ${min} à ${g.max}` : `Choisissez jusqu’à ${g.max}`;
   };
+
 
   // glisser la poignée vers le bas ferme le tiroir
   const onHandleDown = (e) => { drag.current = { y: e.clientY, dy: 0 }; e.currentTarget.setPointerCapture?.(e.pointerId); };
@@ -355,7 +389,7 @@ export function ProductModal({ p, canOrder, onClose, onAdd, initial, submitLabel
 
   return (
     <div className="overlay" onClick={onClose} role="dialog" aria-modal="true" aria-label={p.name}>
-      <div className="modal drawer" ref={modalRef} onClick={(e) => e.stopPropagation()}>
+      <div className="modal drawer" ref={modalRef} tabIndex={-1} onClick={(e) => e.stopPropagation()}>
         <div className="handle-zone" onPointerDown={onHandleDown} onPointerMove={onHandleMove} onPointerUp={onHandleUp} onPointerCancel={onHandleUp}>
           <span className="handle" aria-hidden="true" />
         </div>
@@ -378,10 +412,11 @@ export function ProductModal({ p, canOrder, onClose, onAdd, initial, submitLabel
               const min = minimumChoices(g);
               const single = g.max === 1;
               const full = !single && g.max != null && cur.length >= g.max;
-              const multiDose = perMax(g) > 1;
-              const qtyMode = multiDose; // − / + seulement si plusieurs doses d'une même option sont permises ; sinon case à cocher
+              const multiDose = false; // plus de boutons − / + : toutes les listes se choisissent par sélection (cases à cocher, ronds pour un seul choix)
+              const qtyMode = false;
               const photos = false; // même affichage pour toutes les listes : une ligne par option (photo à gauche s'il y en a une)
               const done = min > 0 && cur.length >= min;
+              const chosen = cur.length > 0 && cur.length >= min;
               const complete = cur.length > 0 && (single || (g.max != null && cur.length >= g.max));
               const collapsed = complete && !reopen[g.id];
               const q = normalize(search[g.id]);
@@ -390,22 +425,17 @@ export function ProductModal({ p, canOrder, onClose, onAdd, initial, submitLabel
                 <section key={g.id} className={`group ${next?.id === g.id ? 'current' : ''} ${done ? 'done' : ''} ${collapsed ? 'collapsed' : ''} ${shake === g.id ? 'shake' : ''}`}>
                   <div className="group-heading">
                     <h4 id={`option-title-${g.id}`} tabIndex={-1}>{g.title}</h4>
-                    {!single && g.max != null ? (
-                      <span className={`req counter ${cur.length >= Math.max(min, 1) ? 'done' : ''}`} aria-live="polite">{cur.length}/{g.max} choisis</span>
-                    ) : (
-                      <span className={`req ${done ? 'done' : min ? '' : 'optional'}`}>
-                        {done ? '✓ Choisi' : min ? 'Obligatoire' : 'Facultatif'}
-                      </span>
-                    )}
+                    <span className={`req ${chosen ? 'done' : min ? '' : 'optional'}`}>{chosen ? 'Choisi' : min ? 'Obligatoire' : 'Facultatif'}</span>
                   </div>
                   {collapsed ? (
                     <button type="button" className="group-summary" onClick={() => setReopen((r) => ({ ...r, [g.id]: true }))}>
-                      <span>{doses(g, cur).map(doseLabel).join(' · ')}</span>
+                      <span className="gs-check" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg></span>
+                      <span className="gs-txt"><small>{g.title}</small><b>{doses(g, cur).map(doseLabel).join(' · ')}</b></span>
                       <span className="edit">Modifier</span>
                     </button>
                   ) : (
                     <>
-                      <p className="sub" id={`option-rule-${g.id}`}>{rule(g)}{multiDose ? ` · jusqu’à ${perMax(g)} doses de la même` : ''}</p>
+                      <p className="sub" id={`option-rule-${g.id}`}>{rule(g)}{g.max != null && g.max > 1 ? ` · ${cur.length}/${g.max}` : ''}</p>
                       {g.options.length > 8 && (
                         <input className="opt-search" type="search" inputMode="search" placeholder="Rechercher…" aria-label={`Rechercher dans ${g.title}`}
                           value={search[g.id] || ''} onChange={(e) => setSearch((s) => ({ ...s, [g.id]: e.target.value }))} />

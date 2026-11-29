@@ -10,6 +10,7 @@ COPY src ./src
 COPY scripts ./scripts
 COPY db ./db
 COPY data ./data
+COPY ops ./ops
 ENV API_PORT=4000 PHOTOS_DIR=/data/photos
 VOLUME /data/photos
 EXPOSE 4000

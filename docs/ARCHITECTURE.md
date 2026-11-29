@@ -93,6 +93,18 @@ Pièges connus : voir la note mémoire (`docker compose exec` dans un script env
 
 Pour les restaurants sans livreur : `onyx-order-api/src/uberDirect.js`, activé par `settings.delivery_provider = 'uber'`. Fonctionnement, réglages, compte de test et démo : `docs/UBER-DIRECT.md`.
 
+## 7 ter. Sécurité et anti-robot
+
+- **Limites par adresse IP** (`src/rateLimit.js`, en mémoire) : 300 requêtes/min sur l'API, 8 commandes/10 min, 80 commandes/10 min tous visiteurs confondus, 30 devis livraison/min, 60 consultations de suivi/min, 10 essais de connexion/15 min (par IP et par compte). Réglables : `RL_API_PER_MIN`, `RL_ORDERS_PER_10MIN`, `RL_ORDERS_TOTAL_PER_10MIN`.
+- **Commande** (`src/orders.js`) : prix toujours recalculés en base ; seuls les produits visibles (produit ET catégorie) sont commandables ; total jamais négatif ; 60 articles max (`ORDER_MAX_ARTICLES`, même limite dans `web/lib/cart.js`) ; textes nettoyés et bornés ; téléphone plausible obligatoire ; 2 commandes « Nouvelle » max par téléphone ; champ piège `website`.
+- **Fausses commandes** : menu « ⋯ » de l'écran cuisine → `POST /api/admin/orders/:id/spam` : annulée, téléphone bloqué, IP bloquée 24 h (table `blocked_clients`). Liste et déblocage : back-office, Commandes → « Clients bloqués » (rien n'est supprimé).
+- **Cloudflare Turnstile** (`src/captcha.js`, `web/lib/Turnstile.js`) : actif seulement si `TURNSTILE_SITE_KEY` + `TURNSTILE_SECRET_KEY` sont renseignés (en local : `NEXT_PUBLIC_TURNSTILE_SITE_KEY` dans `onyx-order-front/.env`, `TURNSTILE_SECRET_KEY` dans `onyx-order-api/.env`). Si Cloudflare ne répond pas, la commande passe.
+- **Suivi client** : la réponse de `/orders/:token` ne contient que ce que la page affiche (liste blanche), `Cache-Control: no-store`, page non indexée et sans referrer.
+- **Sessions** : jeton signé HS256 ; changer un mot de passe déconnecte les anciennes sessions (`users.token_version`, déclencheur en base). Le flux cuisine (SSE) utilise un ticket à usage unique (`POST /api/admin/stream-ticket`), jamais le jeton dans l'adresse : **API et écran cuisine doivent être déployés ensemble**.
+- **En-têtes** : API (`nosniff`, `X-Frame-Options: DENY`, CSP stricte, HSTS derrière HTTPS) et site (`next.config.mjs`), en plus de Caddy.
+- **Supervision Onyx (réservée à l'éditeur)** : `<site>/api/ops/` (`src/ops.js`, page dans `onyx-order-api/ops/`), clé `OPS_KEY` du `.env` (32 caractères min ; absente = 404). Affiche alertes, commandes du jour par restaurant, visiteurs en ce moment (`src/presence.js`, signal anonyme du site toutes les 30 s via `web/lib/Presence.js`, sans cookie), écrans cuisine ouverts, événements de sécurité (`src/events.js`, en mémoire), dernières commandes, connexions (table `login_log`), système (mémoire, base, e-mails).
+- **Alerte grosse commande** : à partir de 90 € (`BIG_ORDER_CENTS` dans `cuisine/src/App.jsx`), sirène et bandeau rouge en cuisine.
+
 ## 8. Ce qui reste à construire
 
 Copie des sauvegardes hors du serveur et sauvegarde des photos, anonymisation des commandes après 24 mois, configuration SMTP, paiement en ligne, CRM et fidélité, CI/CD léger. Détails et décisions commerciales : `docs/` et la mémoire du projet.

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api, eur, time, MODE, STATUS } from '../../shared/session.js';
+import Icon from '../../shared/Icon.jsx';
 
 const startOfDay = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d.toISOString(); };
 
@@ -28,16 +29,16 @@ export default function Today({ go }) {
   const hour = new Date().getHours();
   return (
     <>
-      <h2 className="pt">{hour < 18 ? 'Bonjour' : 'Bonsoir'} 👋 <small>{new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}</small></h2>
+      <h2 className="pt">{hour < 18 ? 'Bonjour' : 'Bonsoir'} <small>{new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}</small></h2>
 
       {waiting > 0 && (
         <button className="alertbar bad" onClick={() => go('orders')}>
-          🔔 {waiting} commande{waiting > 1 ? 's' : ''} à prendre en charge sur l'écran cuisine <span>Voir →</span>
+          <Icon name="bell" size={20} /> {waiting} commande{waiting > 1 ? 's' : ''} à prendre en charge sur l'écran cuisine <span>Voir →</span>
         </button>
       )}
       {soldOut.length > 0 && (
         <button className="alertbar warn" onClick={() => go('stock')}>
-          ⚠️ {soldOut.length} produit{soldOut.length > 1 ? 's' : ''} épuisé{soldOut.length > 1 ? 's' : ''} aujourd'hui : {soldOut.slice(0, 3).map((p) => p.name).join(', ')}{soldOut.length > 3 ? '…' : ''} <span>Gérer →</span>
+          <Icon name="alert" size={20} /> {soldOut.length} produit{soldOut.length > 1 ? 's' : ''} épuisé{soldOut.length > 1 ? 's' : ''} aujourd'hui : {soldOut.slice(0, 3).map((p) => p.name).join(', ')}{soldOut.length > 3 ? '…' : ''} <span>Gérer →</span>
         </button>
       )}
 
@@ -49,9 +50,9 @@ export default function Today({ go }) {
       </div>
 
       <div className="quick">
-        <button onClick={() => go('stock')}><span>✅</span><b>Marquer un produit épuisé</b><small>Il n'est plus commandable tout de suite</small></button>
-        <button onClick={() => go('catalog')}><span>✏️</span><b>Changer un prix ou une photo</b><small>Dans « Ma carte »</small></button>
-        <button onClick={() => go('orders')}><span>🧾</span><b>Retrouver une commande</b><small>Par nom, téléphone ou numéro</small></button>
+        <button onClick={() => go('stock')}><span><Icon name="stock" size={26} /></span><b>Marquer un produit épuisé</b><small>Il n'est plus commandable tout de suite</small></button>
+        <button onClick={() => go('catalog')}><span><Icon name="menu" size={26} /></span><b>Changer un prix ou une photo</b><small>Dans « Ma carte »</small></button>
+        <button onClick={() => go('orders')}><span><Icon name="receipt" size={26} /></span><b>Retrouver une commande</b><small>Par nom, téléphone ou numéro</small></button>
       </div>
 
       <h3 className="sec">Dernières commandes</h3>

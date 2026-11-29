@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { API, api, getSession } from '../../shared/session.js';
 import { Icon } from './ui.jsx';
 import { matchPhotos } from './util.js';
+import Pic from '../../shared/Icon.jsx';
 
 const TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 const MAX_MB = 12;
@@ -87,7 +88,7 @@ export default function BulkPhotos({ groups, say, onDone }) {
           <div className="imp-head">
             <div>
               <h2>{ready.length} photo{ready.length > 1 ? 's' : ''} prête{ready.length > 1 ? 's' : ''}{files.length > ready.length ? `, ${files.length - ready.length} sans option` : ''}</h2>
-              {replacing > 0 && <p className="muted">⚠ {replacing} option{replacing > 1 ? 's ont' : ' a'} déjà une photo : elle sera remplacée.</p>}
+              {replacing > 0 && <p className="muted"><Pic name="alert" size={14} /> {replacing} option{replacing > 1 ? 's ont' : ' a'} déjà une photo : elle sera remplacée.</p>}
             </div>
             <div className="imp-actions">
               <button className="cr-btn" disabled={busy} onClick={() => setFiles([])}>Tout retirer</button>

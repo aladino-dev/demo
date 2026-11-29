@@ -6,6 +6,7 @@ import BulkPhotos from './BulkPhotos.jsx';
 import { Icon, Sortable, Switch, useDndSensors, useToast } from './ui.jsx';
 import { fromCents, ruleSentence, ruleText, toCents, toSignedCents } from './util.js';
 import './carte.css';
+import Pic from '../../shared/Icon.jsx';
 
 const plural = (n, one, many) => `${n} ${n > 1 ? many : one}`;
 const label = (g) => g.internal_name || g.title;
@@ -197,7 +198,7 @@ function Editor({ g, cat, act, mutate, say, archived, onClose, onGone, onSelect 
       <div className="cr-scroll cr-form">
         {archived && <div className="op-note">Cette liste est archivée : elle n'apparaît plus sur le site. <button className="cr-btn" onClick={() => act(() => api(`${base}/restore`, { method: 'POST' }), 'Liste restaurée')}>Restaurer</button></div>}
         {n > 0 && !archived && <div className="op-note info">Utilisée par <b>{plural(n, 'produit', 'produits')}</b> : toute modification de cette liste s'applique à tous ces produits.</div>}
-        {g.warnings.map((w) => <div key={w} className="op-note warn">⚠ {w}</div>)}
+        {g.warnings.map((w) => <div key={w} className="op-note warn"><Pic name="alert" size={14} /> {w}</div>)}
 
         <h3 className="op-h">Options <span className="muted">({g.options.length})</span></h3>
         <form className="cr-new-product option-create" onSubmit={(e) => { e.preventDefault(); addOption(); }}>
@@ -244,12 +245,7 @@ function Editor({ g, cat, act, mutate, say, archived, onClose, onGone, onSelect 
               <input type="number" min="1" placeholder="illimité" defaultValue={g.max_select ?? ''} key={`max${g.max_select}`}
                 onBlur={(e) => { const v = e.target.value === '' ? null : parseInt(e.target.value, 10); if (v !== g.max_select && !setRule({ max_select: v })) e.target.value = g.max_select ?? ''; }} />
             </label>
-            <label className="op-num">Même option, au maximum
-              <input type="number" min="1" max="20" defaultValue={g.max_per_option || 1} key={`per${g.max_per_option}`}
-                onBlur={(e) => { const v = Math.min(Math.max(parseInt(e.target.value, 10) || 1, 1), 20); if (v !== (g.max_per_option || 1) && !setRule({ max_per_option: v })) e.target.value = g.max_per_option || 1; }} />
-            </label>
           </div>
-          <p className="op-hint muted">« Même option, au maximum » : 1 = on la coche ou pas ; 2 ou 3 = le client peut en prendre plusieurs avec les boutons − et +.</p>
           <p className="op-sentence">{ruleSentence(g)}</p>
         </details>
         <details className="option-settings">

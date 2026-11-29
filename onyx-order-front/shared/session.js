@@ -23,6 +23,8 @@ export async function api(path, { method = 'GET', body, raw } = {}) {
   return data;
 }
 
+/** Téléphone lisible : « 0652184793 » → « 06 52 18 47 93 » (numéros étrangers laissés tels quels). */
+export const phone = (p) => (/^0\d{9}$/.test(String(p || '')) ? String(p).replace(/(\d{2})(?=\d)/g, '$1 ') : String(p || ''));
 export const eur = (c) => (c / 100).toFixed(2).replace('.', ',') + ' €';
 export const time = (d) => new Date(d).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Paris' });
 export const MODE = { pickup: 'Retrait', delivery: 'Livraison', dine_in: 'Sur place' };

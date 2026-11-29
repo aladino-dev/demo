@@ -68,6 +68,12 @@ SMTP_FROM=
 ANTHROPIC_API_KEY=
 ANTHROPIC_MODEL=
 IMPORT_MAX_PER_HOUR=10
+# Anti-robot Cloudflare Turnstile sur la page commande (vide = désactivé). Clés : dash.cloudflare.com > Turnstile.
+# Ne jamais partager la clé secrète.
+TURNSTILE_SITE_KEY=
+TURNSTILE_SECRET_KEY=
+# Écran de supervision Onyx (<site>/api/ops/) : réservé à l'éditeur, jamais au restaurateur. Ne jamais partager.
+OPS_KEY=${secret(32)}
 FRONT_PORT=${frontPort}
 API_PORT=${apiPort}
 # Limites de ressources de CE restaurant (un pic chez lui ne ralentit pas les autres)

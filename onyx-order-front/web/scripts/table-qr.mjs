@@ -19,11 +19,23 @@ const base = site.replace(/\/+$/, '');
 const name = (nameParts.join(' ') || slug).toUpperCase();
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
+// QR « design » : points ronds, yeux arrondis (contraste fort conservé pour un scan fiable).
+function fancySvg(text) {
+  const qr = QRCode.create(text, { errorCorrectionLevel: 'H' });
+  const size = qr.modules.size, data = qr.modules.data, q = 2, full = size + q * 2;
+  const inEye = (x, y) => (x < 7 && y < 7) || (x >= size - 7 && y < 7) || (x < 7 && y >= size - 7);
+  let dots = '';
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+    if (data[y * size + x] && !inEye(x, y)) dots += `<circle cx="${x + q + .5}" cy="${y + q + .5}" r=".46"/>`;
+  }
+  const eye = (ex, ey) => `<rect x="${ex + q + .5}" y="${ey + q + .5}" width="6" height="6" rx="1.8" fill="none" stroke="#111" stroke-width="1"/><rect x="${ex + q + 2}" y="${ey + q + 2}" width="3" height="3" rx="1" fill="#DD2424"/>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${full} ${full}"><g fill="#111">${dots}</g>${eye(0, 0)}${eye(size - 7, 0)}${eye(0, size - 7)}</svg>`;
+}
+
 const cards = [];
 for (let t = 1; t <= n; t++) {
   const url = `${base}/?table=${t}`;
-  const svg = await QRCode.toString(url, { type: 'svg', margin: 1, errorCorrectionLevel: 'M', color: { dark: '#000000', light: '#FFFFFF' } });
-  cards.push(`<section class="card"><div class="brand">${esc(name)}</div><div class="tbl">Table ${t}</div><div class="qr">${svg}</div><div class="cta">Scanne et commande</div><div class="url">${esc(url)}</div></section>`);
+  cards.push(`<section class="card"><div class="brand">${esc(name)}</div><div class="qr">${fancySvg(url)}</div><div class="tbl"><small>TABLE</small>${t}</div></section>`);
 }
 
 const html = `<!doctype html>
@@ -36,12 +48,13 @@ const html = `<!doctype html>
   .bar { padding: 12px 16px; background: #000; color: #fff; font-size: 14px; }
   .bar button { margin-left: 12px; padding: 8px 16px; border: 0; border-radius: 4px; background: #DD2424; color: #fff; font: 700 13px 'Poppins'; cursor: pointer; }
   .grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8mm; padding: 8mm; }
-  .card { border: 2px solid #000; border-radius: 8px; padding: 8mm 6mm; text-align: center; break-inside: avoid; }
-  .brand { font: 400 22px 'Bebas Neue'; letter-spacing: .08em; background: #000; color: #fff; display: inline-block; padding: 2px 14px; border-radius: 4px; }
-  .tbl { font: 400 64px/1 'Bebas Neue'; color: #DD2424; margin: 8px 0 4px; letter-spacing: .02em; }
-  .qr svg { width: 58mm; height: 58mm; display: block; margin: 0 auto; }
-  .cta { font: 700 14px 'Poppins'; text-transform: uppercase; letter-spacing: .06em; margin-top: 6px; }
-  .url { font-size: 9px; color: #606060; margin-top: 4px; word-break: break-all; }
+  .card { background: linear-gradient(160deg, #1b1b1b, #000); color: #fff; border-radius: 6mm; padding: 7mm 6mm 6mm; text-align: center; break-inside: avoid; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .brand { font: 400 30px 'Bebas Neue'; letter-spacing: .18em; color: #fff; }
+  .brand::after { content: ''; display: block; width: 14mm; height: 2px; background: #DD2424; margin: 2mm auto 0; border-radius: 2px; }
+  .qr { background: #fff; border-radius: 5mm; padding: 3mm; margin: 5mm auto 4mm; width: 62mm; box-shadow: 0 0 0 1.2mm #DD2424; }
+  .qr svg { width: 100%; height: auto; display: block; }
+  .tbl { font: 400 58px/1 'Bebas Neue'; letter-spacing: .04em; color: #fff; }
+  .tbl small { display: block; font: 700 12px 'Poppins'; letter-spacing: .4em; color: #DD2424; margin-bottom: 1mm; }
   @media print { .bar { display: none; } .grid { padding: 0; } }
 </style></head><body>
 <div class="bar">${n} tables · ${esc(base)} <button onclick="print()">Imprimer / PDF</button></div>

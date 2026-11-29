@@ -4,7 +4,7 @@
       "options": [{ "label": "Pain", "default": true }, { "label": "Galette" }] }
   ],
   "links": [
-    { "group": "pain-galette", "category": "Les sandwichs",
+    { "group": "pain-galette", "category": "Les sandwichs", "first": true,
       "except": ["Pain au four kebab", "Pain au four 2 viandes", "Cheeseburger", "Double cheese", "Menu enfant"] }
   ]
 }

@@ -1,6 +1,7 @@
 import './globals.css';
 import { CartProvider } from '../lib/cart';
 import { serverGet } from '../lib/api';
+import Presence from '../lib/Presence';
 
 // Réglages du restaurant servi par ce site (aucun nom écrit en dur)
 async function restaurant() {
@@ -28,6 +29,7 @@ export default async function RootLayout({ children }) {
           <div className="demo-banner" role="note">Démonstration : aucune commande n&apos;est réellement préparée</div>
         )}
         <CartProvider>{children}</CartProvider>
+        <Presence />
       </body>
     </html>
   );

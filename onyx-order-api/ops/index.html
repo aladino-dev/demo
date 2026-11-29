@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <meta name="color-scheme" content="dark">
+  <title>Onyx · Supervision</title>
+  <link rel="stylesheet" href="app.css">
+</head>
+<body>
+  <div class="scan" aria-hidden="true"></div>
+  <main>
+    <header class="top">
+      <div class="brand">
+        <svg class="logo" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="17" /><circle cx="20" cy="20" r="10" /><circle cx="20" cy="20" r="3.5" /></svg>
+        <div><b>ONYX</b><small>Centre de supervision</small></div>
+      </div>
+      <div class="clock" aria-label="Heure de Paris"><b id="clock">--:--:--</b><small id="date"></small></div>
+      <div class="link-state"><span id="state" class="state">Hors ligne</span><small id="resto"></small></div>
+    </header>
+
+    <form id="login" class="panel login" hidden>
+      <h1>Accès restreint</h1>
+      <label for="key">Clé de supervision</label>
+      <input id="key" type="password" autocomplete="off" spellcheck="false" required>
+      <button>Activer</button>
+      <p class="hint">Clé OPS_KEY du fichier .env de cette installation. Gardée dans cet onglet seulement.</p>
+      <p id="loginErr" class="err" role="alert"></p>
+    </form>
+
+    <div id="board" hidden>
+      <section class="grid hero">
+        <article class="panel reactor-panel">
+          <h2>Présence en direct</h2>
+          <div class="reactor">
+            <svg id="ring" viewBox="0 0 220 220" aria-hidden="true"></svg>
+            <div class="core"><b id="vTotal">0</b><span>visiteurs</span></div>
+          </div>
+          <ul class="legend">
+            <li><i class="c-menu"></i>Carte <b id="vMenu">0</b></li>
+            <li><i class="c-cart"></i>Panier <b id="vCart">0</b></li>
+            <li><i class="c-track"></i>Suivi <b id="vTrack">0</b></li>
+          </ul>
+          <div class="spark-box"><span class="label">Dernière heure</span><svg id="spark" viewBox="0 0 300 50" preserveAspectRatio="none" aria-hidden="true"></svg></div>
+        </article>
+
+        <article class="panel">
+          <h2>Alertes <span id="alertCount" class="badge">0</span></h2>
+          <ul id="alerts" class="alerts" aria-live="polite"></ul>
+        </article>
+
+        <article class="panel">
+          <h2>Systèmes</h2>
+          <ul id="system" class="vitals"></ul>
+        </article>
+      </section>
+
+      <section id="restos" class="grid restos"></section>
+
+      <section class="grid two">
+        <article class="panel">
+          <h2>Commandes par heure <small id="hoursTotal"></small></h2>
+          <svg id="hours" class="hours" viewBox="0 0 480 170" aria-hidden="true"></svg>
+        </article>
+        <article class="panel">
+          <h2>Écrans cuisine <span id="sCount" class="badge">0</span></h2>
+          <p id="sEmpty" class="empty">Aucun écran cuisine ouvert.</p>
+          <ul id="screens" class="screens"></ul>
+        </article>
+      </section>
+
+      <section class="grid two">
+        <article class="panel">
+          <h2>Flux sécurité <small id="evSince"></small></h2>
+          <div id="evCounters" class="chips"></div>
+          <p id="evEmpty" class="empty">Aucune menace détectée depuis le démarrage.</p>
+          <ol id="events" class="log"></ol>
+        </article>
+        <article class="panel">
+          <h2>Connexions</h2>
+          <p id="lEmpty" class="empty">Aucune connexion enregistrée.</p>
+          <ol id="logins" class="log"></ol>
+        </article>
+      </section>
+
+      <article class="panel">
+        <h2>Dernières commandes</h2>
+        <div class="table-wrap"><table id="orders"><thead><tr><th>Heure</th><th>Restaurant</th><th>N°</th><th>Mode</th><th>Statut</th><th class="num">Total</th></tr></thead><tbody></tbody></table></div>
+      </article>
+
+      <footer><span id="at"></span><button id="logout" type="button" class="ghost">Verrouiller</button></footer>
+    </div>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>

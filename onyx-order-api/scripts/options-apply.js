@@ -1,7 +1,7 @@
 // Applique des listes d'options à un restaurant depuis un fichier JSON : aucun code propre à un restaurant.
 // Usage : npm run menu:options -- --slug nsgrill --file data/options-nsgrill.json
 // Fichier : { "groups": [{ "key","title","description","min","max","required","options":[{"label","price_cents"}] }],
-//             "links":  [{ "group": "key", "category": "Nom de catégorie", "except": ["Nom de produit"], "only": ["Nom de produit"] }] }
+//             "links":  [{ "group": "key", "category": "Nom de catégorie", "except": ["Nom de produit"], "only": ["Nom de produit"], "first": true }] }
 // Une option peut avoir "default": true : elle est présélectionnée (le client peut en changer).
 // Les liens s'appliquent aux produits visibles de la catégorie (price_cents peut être négatif : réduction).
 // Refuse de s'exécuter si une clé de liste existe déjà pour ce restaurant.
@@ -67,7 +67,8 @@ const res = await tx(async (c) => {
       const { rows: [{ n, has }] } = await c.query(
         'SELECT count(*)::int n, bool_or(group_id = $2) has FROM option_group_links WHERE product_id = $1', [p.id, id[l.group]]);
       if (has) continue; // déjà lié
-      sort.set(p.id, n + 1);
+      if (l.first) await c.query('UPDATE option_group_links SET sort = sort + 1 WHERE product_id = $1', [p.id]); // la liste passe en première position
+      sort.set(p.id, l.first ? 0 : n + 1);
       await c.query('INSERT INTO option_group_links (restaurant_id, group_id, product_id, sort) VALUES ($1,$2,$3,$4)', [r.id, id[l.group], p.id, sort.get(p.id)]);
       links++;
     }

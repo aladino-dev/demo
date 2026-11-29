@@ -59,6 +59,10 @@ services:
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       ANTHROPIC_MODEL: ${ANTHROPIC_MODEL:-}
       IMPORT_MAX_PER_HOUR: ${IMPORT_MAX_PER_HOUR:-10}
+      # anti-robot Cloudflare Turnstile sur la page commande (vide = désactivé)
+      TURNSTILE_SECRET_KEY: ${TURNSTILE_SECRET_KEY:-}
+      # écran de supervision Onyx (/api/ops/), réservé à l'éditeur ; vide = désactivé
+      OPS_KEY: ${OPS_KEY:-}
     volumes:
       - photos:/data/photos
     cpus: ${API_CPUS:-0.5}
@@ -74,6 +78,7 @@ services:
       args:
         NEXT_PUBLIC_API_URL: ${API_URL}
         NEXT_PUBLIC_RESTAURANT: ${RESTAURANT:?RESTAURANT manquant dans .env}
+        NEXT_PUBLIC_TURNSTILE_SITE_KEY: ${TURNSTILE_SITE_KEY:-}
     restart: unless-stopped
     depends_on: [api]
     environment:

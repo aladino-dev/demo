@@ -27,9 +27,10 @@ export default function ProductPreview({ name, description, price_cents, photoUr
   const unit = price_cents + groups.reduce((a, g) => a + (sel[g.id] || []).reduce((b, id) => b + (g.options.find((o) => o.id === id)?.price_cents || 0), 0), 0);
   const rule = (g) => {
     const min = Math.max(g.min || 0, g.required ? 1 : 0);
-    if (g.max === 1) return min ? '1 choix' : '1 choix maximum';
-    if (g.max == null) return min ? `${min} minimum` : 'Facultatif';
-    return min ? `${min} à ${g.max} choix` : `Jusqu'à ${g.max}`;
+    if (g.max === 1) return min ? 'Choisissez 1' : 'Choisissez 1 au maximum';
+    if (g.max == null) return min ? `Choisissez au moins ${min}` : 'Choisissez ce que vous voulez';
+    if (min === g.max) return `Choisissez ${min}`;
+    return min ? `Choisissez de ${min} à ${g.max}` : `Choisissez jusqu'à ${g.max}`;
   };
   return (
     <div className="pv" aria-label="Aperçu client">
@@ -44,12 +45,12 @@ export default function ProductPreview({ name, description, price_cents, photoUr
       {groups.map((g) => {
         const cur = sel[g.id] || [];
         const min = Math.max(g.min || 0, g.required ? 1 : 0);
-        const qty = (g.per || 1) > 1; // − / + seulement si plusieurs doses permises ; sinon case à cocher
+        const qty = false; // plus de boutons − / + : sélection uniquement
         const full = g.max != null && g.max > 1 && cur.length >= g.max;
         return (
           <div key={g.id} className="pv-group">
             <h4>{g.title} <span className="pv-rule">{rule(g)}</span>
-              {min > 0 && <span className={`pv-req ${cur.length >= min ? 'done' : ''}`}>{cur.length >= min ? 'OK' : 'Obligatoire'}</span>}</h4>
+              <span className={`pv-req ${cur.length > 0 && cur.length >= min ? 'done' : ''}`}>{cur.length > 0 && cur.length >= min ? 'Choisi' : min > 0 ? 'Obligatoire' : 'Facultatif'}</span></h4>
             <div className="pv-opts">
               {g.options.map((o) => {
                 const n = cur.filter((x) => x === o.id).length;

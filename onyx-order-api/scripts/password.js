@@ -14,7 +14,14 @@ if (!email) {
   console.log('Indiquez le compte : npm run password -- <e-mail>\nComptes existants :');
   for (const u of rows) console.log(`  ${u.slug}  ${u.role.padEnd(8)} ${u.email}`);
 } else {
-  const password = process.argv[3] || crypto.randomBytes(6).toString('base64url'); // 2e argument facultatif : mot de passe choisi
+  // Mot de passe lisible et facile à taper (ex. « Tomate-Piment-4827 ») ; la connexion est bloquée après 10 erreurs
+  const WORDS = ['Tomate', 'Piment', 'Olive', 'Citron', 'Basilic', 'Oignon', 'Poivre', 'Cumin', 'Paprika', 'Menthe', 'Orange',
+    'Banane', 'Mangue', 'Cerise', 'Fraise', 'Melon', 'Carotte', 'Radis', 'Navet', 'Salade', 'Burger', 'Tacos', 'Pizza', 'Kebab',
+    'Frite', 'Sauce', 'Cheddar', 'Grill', 'Braise', 'Four', 'Poulet', 'Steak', 'Panini', 'Crepe', 'Gaufre', 'Sirop', 'Cookie',
+    'Muffin', 'Donut', 'Brioche', 'Galette', 'Wrap', 'Falafel', 'Samoussa', 'Curry', 'Safran', 'Vanille', 'Caramel', 'Noisette', 'Amande'];
+  const pick = () => WORDS[crypto.randomInt(WORDS.length)];
+  const generated = `${pick()}-${pick()}-${String(crypto.randomInt(10000)).padStart(4, '0')}`;
+  const password = process.argv[3] || generated; // 2e argument facultatif : mot de passe choisi
   const { rowCount } = await q('UPDATE users SET password_hash = $2 WHERE lower(email) = lower($1)', [email, await bcrypt.hash(password, 10)]);
   console.log(rowCount ? `Nouveau mot de passe pour ${email} : ${password}` : `Compte ${email} introuvable.`);
 }

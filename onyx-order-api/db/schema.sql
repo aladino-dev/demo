@@ -253,3 +253,48 @@ ALTER TABLE orders ADD COLUMN IF NOT EXISTS tracking_url     text;
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS courier_status   text;
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS courier_error    text;
 ALTER TABLE options ADD COLUMN IF NOT EXISTS is_default boolean NOT NULL DEFAULT false;  -- option présélectionnée dans la fenêtre produit (le client peut en changer)
+
+-- Clients bloqués après une « fausse commande » signalée en cuisine.
+-- Téléphone : bloqué jusqu'au déblocage ; adresse IP : 24 h seulement (une IP peut être partagée : wifi, opérateur mobile).
+CREATE TABLE IF NOT EXISTS blocked_clients (
+  id            serial PRIMARY KEY,
+  restaurant_id int NOT NULL REFERENCES restaurants(id) ON DELETE CASCADE,
+  kind          text NOT NULL CHECK (kind IN ('phone','ip')),
+  value         text NOT NULL,
+  order_id      int REFERENCES orders(id) ON DELETE SET NULL,
+  author        text,
+  created_at    timestamptz NOT NULL DEFAULT now(),
+  expires_at    timestamptz,
+  UNIQUE (restaurant_id, kind, value)
+);
+
+-- Sessions : chaque connexion porte la « version » du compte. Changer le mot de passe augmente cette version,
+-- ce qui déconnecte automatiquement tous les appareils encore connectés avec l'ancien mot de passe
+-- (quel que soit l'outil qui le change : npm run password, demo:accounts, futur écran…).
+ALTER TABLE users ADD COLUMN IF NOT EXISTS token_version int NOT NULL DEFAULT 0;
+CREATE OR REPLACE FUNCTION users_bump_token_version() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  IF NEW.password_hash IS DISTINCT FROM OLD.password_hash THEN
+    NEW.token_version := OLD.token_version + 1;
+  END IF;
+  RETURN NEW;
+END $$;
+DROP TRIGGER IF EXISTS users_password_changed ON users;
+CREATE TRIGGER users_password_changed BEFORE UPDATE OF password_hash ON users
+  FOR EACH ROW EXECUTE FUNCTION users_bump_token_version();
+
+-- Déblocage depuis le back-office : rien n'est supprimé, on garde qui a débloqué et quand
+ALTER TABLE blocked_clients ADD COLUMN IF NOT EXISTS unblocked_at timestamptz;
+ALTER TABLE blocked_clients ADD COLUMN IF NOT EXISTS unblocked_by text;
+
+-- Historique des connexions au back-office et à la cuisine (réussies et refusées), visible par le propriétaire
+CREATE TABLE IF NOT EXISTS login_log (
+  id            serial PRIMARY KEY,
+  restaurant_id int NOT NULL REFERENCES restaurants(id) ON DELETE CASCADE,
+  email         text NOT NULL,
+  success       boolean NOT NULL,
+  ip            text,
+  device        text,
+  created_at    timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS login_log_recent ON login_log (restaurant_id, created_at DESC);

@@ -3,9 +3,13 @@ import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { apiGet, apiPost, eur, photoUrl, SLUG } from '../../lib/api';
+import { rememberOrder } from '../../lib/order-tracking';
+import ActiveOrders from '../ActiveOrders';
 import { useCart } from '../../lib/cart';
 import { ProductModal } from '../Menu';
+import Icon from '../../lib/Icon';
 import { useTable } from '../../lib/table';
+import Turnstile, { TURNSTILE_SITE_KEY } from '../../lib/Turnstile';
 import emptyCartPhoto from './ns-grill-tacos.webp';
 
 // Auto-complétion d'adresse : Géoplateforme IGN (base adresse nationale), sans clé
@@ -21,6 +25,7 @@ export default function Commande() {
   const cart = useCart();
   const router = useRouter();
   const [info, setInfo] = useState(null);
+  const [infoAttempt, setInfoAttempt] = useState(0);
   const [products, setProducts] = useState({}); // id -> produit (pour modifier une ligne du panier)
   const [editing, setEditing] = useState(null); // ligne du panier en cours de modification
   const [mode, setMode] = useState('pickup');
@@ -32,15 +37,21 @@ export default function Commande() {
   const [zone, setZone] = useState(undefined); // undefined = pas encore vérifié, null = hors zone
   const [promo, setPromo] = useState('');
   const [note, setNote] = useState('');
-  const [hp, setHp] = useState('');
   const [err, setErr] = useState('');
   const [sending, setSending] = useState(false);
+  const [captcha, setCaptcha] = useState(''); // jeton anti-robot Cloudflare (si activé)
+  const [captchaReset, setCaptchaReset] = useState(0);
   const [quoting, setQuoting] = useState(false);
   const timer = useRef();
   const addressSearch = useRef();
   const submitting = useRef(false);
 
-  useEffect(() => { apiGet('').then(setInfo).catch((e) => setErr(e.message)); }, []);
+  useEffect(() => {
+    let active = true;
+    apiGet('').then((data) => { if (active) setInfo(data); })
+      .catch(() => { if (active) setErr('Connexion au restaurant indisponible. Réessayez dans un instant.'); });
+    return () => { active = false; };
+  }, [infoAttempt]);
   useEffect(() => {
     apiGet('/menu').then((cats) => { const m = {}; for (const c of cats) for (const p of c.products) m[p.id] = p; setProducts(m); }).catch(() => {});
   }, []);
@@ -92,21 +103,28 @@ export default function Commande() {
   const submit = async (e) => {
     e.preventDefault();
     if (submitting.current || !info?.status?.open || (mode === 'delivery' && (!zone || quoting || tooLow))) return;
+    const website = new FormData(e.currentTarget).get('website');
+    if (TURNSTILE_SITE_KEY && !captcha) {
+      setErr('Vérification anti-robot en cours… Réessayez dans un instant (cochez la case si elle apparaît).');
+      return;
+    }
     submitting.current = true;
     setErr('');
     setSending(true);
     try {
       const res = await apiPost('/orders', {
-        mode, table: mode === 'dine_in' ? table : undefined, customer, quote_id: mode === 'delivery' ? zone?.quote_id : undefined, promo_code: promo.trim() || undefined, note: note || undefined, website: hp,
+        mode, table: mode === 'dine_in' ? table : undefined, customer, quote_id: mode === 'delivery' ? zone?.quote_id : undefined, promo_code: promo.trim() || undefined, note: note || undefined, website, captcha: captcha || undefined,
         address: mode === 'delivery' ? { line: addr.line, extra: addr.extra, postcode: addr.postcode, city: addr.city } : undefined,
         items: cart.items.map((i) => ({ product_id: i.product_id, quantity: i.quantity, options: i.options, note: i.note || undefined })),
       });
+      rememberOrder(res.token, res.number);
       cart.clear();
       router.push(`/suivi/${res.token}`);
     } catch (e2) {
       setErr(e2.message);
       setSending(false);
       submitting.current = false;
+      if (TURNSTILE_SITE_KEY) setCaptchaReset((n) => n + 1); // le jeton a servi : on en redemande un
       // sur téléphone le message d'erreur est au-dessus de la barre « Commander » : on l'amène à l'écran
       setTimeout(() => document.getElementById('order-err')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 50);
     }
@@ -128,6 +146,7 @@ export default function Commande() {
               <p className="empty-cart-brand">NS Grill</p>
               <h1 id="empty-cart-title">Ton panier<br />est vide</h1>
               <p>Un tacos grillé, une assiette ou un sandwich&nbsp;? Fais-toi plaisir.</p>
+              <ActiveOrders />
               <div className="empty-cart-action">
                 <Link href="/" className="btn center">Voir la carte</Link>
               </div>
@@ -139,6 +158,7 @@ export default function Commande() {
     return (
       <main className="wrap" style={{ paddingTop: 30 }}>
         <h1>Votre panier est vide</h1>
+        <ActiveOrders />
         <Link href="/" className="btn center" style={{ display: 'flex', maxWidth: 320 }}>Voir la carte</Link>
       </main>
     );
@@ -151,28 +171,41 @@ export default function Commande() {
         <h1>Votre commande</h1>
         <p>{cart.count} {cart.count === 1 ? 'article' : 'articles'} <span aria-hidden="true">·</span> {eur(cart.total)}</p>
       </header>
+      <ActiveOrders />
       <form onSubmit={submit} className="steps-form">
-        <div className="panel">
+        <div className="panel basket-panel">
           <h2>Votre panier</h2>
-          {cart.items.map((i) => (
-            <div key={i.key} className="line">
-              {photoUrl(i.photo) && <div className="lph" style={{ backgroundImage: `url("${photoUrl(i.photo)}")` }} aria-hidden="true" />}
-              <div className="info">
-                <strong>{i.name}</strong>
-                {i.labels?.length > 0 && <div className="o">{i.labels.join(', ')}</div>}
-                {i.note && <div className="o">📝 {i.note}</div>}
-                <div className="lp">{eur(i.unit_cents * i.quantity)}</div>
-                {products[i.product_id] && !products[i.product_id].sold_out && <button type="button" className="line-edit" onClick={() => setEditing(i)}>✏️ Modifier</button>}
-              </div>
-              <div className="qty">
-                <button type="button" onClick={() => cart.setQty(i.key, i.quantity - 1)} aria-label={i.quantity === 1 ? 'Retirer du panier' : 'Moins'}>{i.quantity === 1
-                  ? <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" /></svg>
-                  : '−'}</button>
-                <span>{i.quantity}</span>
-                <button type="button" onClick={() => cart.setQty(i.key, i.quantity + 1)} disabled={i.quantity >= 20} aria-label="Plus"><span className="plus-icon" aria-hidden="true" /></button>
-              </div>
-            </div>
-          ))}
+          {cart.items.map((i) => {
+            const product = products[i.product_id];
+            const canEdit = product?.option_groups?.length > 0 && !product.sold_out;
+            return (
+              <article key={i.key} className="basket-item">
+                <div className="basket-item-main">
+                  {photoUrl(i.photo) && <div className="lph" style={{ backgroundImage: `url("${photoUrl(i.photo)}")` }} aria-hidden="true" />}
+                  <div className="basket-item-info">
+                    <strong>{i.name}</strong>
+                    {i.labels?.length > 0 && <div className="o">{i.labels.join(', ')}</div>}
+                    {i.note && <div className="o"><Icon name="note" size={14} style={{ verticalAlign: '-2px' }} /> {i.note}</div>}
+                  </div>
+                  <strong className="basket-item-price">{eur(i.unit_cents * i.quantity)}</strong>
+                </div>
+                <div className="basket-item-actions">
+                  <div className="basket-item-tools">
+                    {canEdit && <button type="button" className="basket-edit" onClick={() => setEditing(i)} aria-label={`Modifier ${i.name}`}>Modifier</button>}
+                    <button type="button" className="basket-remove" onClick={() => cart.setQty(i.key, 0)} aria-label={`Supprimer ${i.name}`}>
+                      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" /></svg>
+                      <span>Supprimer</span>
+                    </button>
+                  </div>
+                  <div className="qty basket-qty" role="group" aria-label={`Quantité de ${i.name}`}>
+                    <button type="button" onClick={() => cart.setQty(i.key, i.quantity - 1)} disabled={i.quantity <= 1} aria-label={`Diminuer la quantité de ${i.name}`}><span className="basket-minus" aria-hidden="true" /></button>
+                    <span aria-live="polite">{i.quantity}</span>
+                    <button type="button" onClick={() => cart.setQty(i.key, i.quantity + 1)} disabled={i.quantity >= 20 || cart.room < 1} aria-label={`Augmenter la quantité de ${i.name}`}><span className="plus-icon" aria-hidden="true" /></button>
+                  </div>
+                </div>
+              </article>
+            );
+          })}
         </div>
 
         <div className="panel">
@@ -229,7 +262,10 @@ export default function Commande() {
             <label className="f">Remarque<textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} /></label>
             <label className="f">Code promo<input name="promo" autoComplete="off" value={promo} onChange={(e) => setPromo(e.target.value)} /></label>
           </details>
-          <input className="hp" tabIndex={-1} autoComplete="off" aria-hidden="true" value={hp} onChange={(e) => setHp(e.target.value)} name="website" />
+          {/* piège anti-robot : champ invisible pour un humain (hors écran, pas de tabulation, ignoré des lecteurs d'écran) ; un robot qui le remplit voit sa commande refusée */}
+          <div className="hp-field" aria-hidden="true">
+            <label>Site web<input type="text" name="website" defaultValue="" tabIndex={-1} autoComplete="off" /></label>
+          </div>
         </div>
 
         <div className="panel order-summary">
@@ -239,11 +275,13 @@ export default function Commande() {
           {promo.trim() && <div className="tot note"><span>Code promo</span><span>appliqué à la validation</span></div>}
           <div className="tot big"><span>Total</span><span>{eur(cart.total + fee)}</span></div>
           {info?.settings?.payment_note && <p className="note">{info.settings.payment_note}</p>}
+          <Turnstile onToken={setCaptcha} resetKey={captchaReset} />
           {err && <p id="order-err" className="err" role="alert">{err}</p>}
+          {err && !info && <button type="button" className="btn center" onClick={() => { setErr(''); setInfoAttempt((n) => n + 1); }}>Réessayer</button>}
           <div className="cartbar checkout-action">
             <button className="btn"
             disabled={sending || !info?.status?.open || (mode === 'delivery' && (!zone || quoting || tooLow))}>
-            <span>{sending ? 'Envoi de la commande…' : !info ? 'Chargement…' : !info.status.open ? 'Restaurant fermé' : quoting ? 'Calcul de la livraison…' : 'Commander'}</span>
+            <span>{sending ? 'Envoi de la commande…' : !info ? (err ? 'Connexion indisponible' : 'Chargement…') : !info.status.open ? 'Restaurant fermé' : quoting ? 'Calcul de la livraison…' : 'Commander'}</span>
             <span>{eur(cart.total + fee)}</span>
             </button>
           </div>
@@ -251,7 +289,7 @@ export default function Commande() {
       </form>
       {editing && products[editing.product_id] && (
         <ProductModal p={products[editing.product_id]} canOrder initial={{ options: editing.options, note: editing.note, quantity: editing.quantity }} submitLabel="Enregistrer"
-          onClose={() => setEditing(null)} onAdd={(line) => { cart.replaceLine(editing.key, line); setEditing(null); }} />
+          onClose={() => setEditing(null)} onAdd={(line) => { if (cart.replaceLine(editing.key, line)) setEditing(null); }} />
       )}
     </main>
   );

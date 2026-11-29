@@ -1,5 +1,6 @@
 import { serverGet, DAYS, eur } from '../lib/api';
 import Menu from './Menu';
+import ActiveOrders from './ActiveOrders';
 import FeaturedProduct from './FeaturedProduct';
 
 export const dynamic = 'force-dynamic';
@@ -55,6 +56,7 @@ export default async function Home() {
           <a className="btn" href="#menu">Commander</a>
         </div>
       </header>
+      <ActiveOrders />
       <section className="hero">
         <div className="wrap">
           <div className="hero-identity">

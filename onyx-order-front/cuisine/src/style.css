@@ -115,3 +115,28 @@
   .ord .acts button.go { flex: 2; }
 }
 @media (min-width: 761px) { .tab .ic { display: none; } }
+
+/* Icônes dessinées : alignement avec le texte */
+.top button { display: inline-flex; align-items: center; gap: 6px; }
+.age svg, .o svg, .note svg { vertical-align: -2px; flex: none; }
+.acts button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+
+/* Grosse commande (≥ 90 €) : bandeau rouge clignotant tant qu'elle est « Nouvelle » */
+.ord.big { outline: 3px solid #e11d48; outline-offset: 2px; }
+.ord .big-warn { background: #e11d48; color: #fff; font-weight: 800; font-size: .9rem; padding: 8px 10px; border-radius: 8px; margin-bottom: 8px; line-height: 1.25; }
+.ord.new.big .big-warn { animation: big-blink 1s steps(2, start) infinite; }
+@keyframes big-blink { to { background: #7f1d1d; } }
+@media (prefers-reduced-motion: reduce) { .ord.new.big .big-warn { animation: none; } }
+@media print { .big-warn { display: none; } }
+/* Menu « ⋯ » d'une commande : Annuler / Fausse commande */
+/* Menu « ••• » en haut à droite de la carte (Annuler / Fausse commande).
+   La ligne du haut garde 52 px à droite pour le bouton : il ne passe jamais à la ligne et le menu ne sort pas de l'écran. */
+.ord .h { position: relative; padding-right: 52px; }
+.ord .h .more { position: absolute; top: 0; right: 0; }
+.ord .h .more > button { width: 44px; height: 32px; padding: 0; border-radius: 4px; border: 1px solid var(--k-line); background: var(--k-card2); color: var(--k-ink); font-size: .8rem; font-weight: 900; letter-spacing: 1px; }
+.ord .more-menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 20; min-width: 190px; display: grid; background: var(--k-card); border: 1px solid var(--k-line); border-radius: 8px; box-shadow: 0 10px 30px rgba(0,0,0,.35); overflow: hidden; }
+.ord .more-menu button { display: block; width: 100%; min-height: 48px; text-align: left; padding: 14px 16px; background: transparent; border: 0; border-radius: 0; color: var(--k-ink); font-weight: 700; font-size: .95rem; }
+.ord .more-menu button + button { border-top: 1px solid var(--k-line); }
+.ord .more-menu button:active { background: var(--k-hover); }
+.ord .more-menu button.spam { color: #e11d48; }
+@media print { .ord .more { display: none; } }

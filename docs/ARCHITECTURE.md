@@ -75,7 +75,7 @@ Pièges connus : voir la note mémoire (`docker compose exec` dans un script env
 
 ## 6. Réglages par installation (`deploy/restaurants/<slug>/.env`, jamais dans Git)
 
-`SITE_URL`, `API_URL`, ports, limites de ressources, SMTP (`SMTP_*`), `ANTHROPIC_*`, **`IGNORE_HOURS`** (`true` pour une démo testable à toute heure ; à remettre à `false` en service réel), et dans la base `restaurants.settings` : `modes`, `payment`, `demo` (bandeau « Démonstration »), `noindex`.
+`SITE_URL`, `API_URL`, ports, limites de ressources, SMTP (`SMTP_*`), `ANTHROPIC_*`, `TURNSTILE_SITE_KEY` / `TURNSTILE_SECRET_KEY` (anti-robot Cloudflare, vides = désactivé), **`OPS_KEY`** (clé de la supervision Onyx, propre à chaque restaurant, jamais donnée au restaurateur), seuils facultatifs `RL_*`, `ORDER_MAX_ARTICLES`, `OPS_BURST_IP_PER_MIN` / `OPS_BURST_TOTAL_PER_MIN`, **`IGNORE_HOURS`** (`true` pour une démo testable à toute heure ; à remettre à `false` en service réel), et dans la base `restaurants.settings` : `modes`, `payment`, `demo` (bandeau « Démonstration »), `noindex`.
 
 ## 7. Où modifier quoi
 
@@ -87,6 +87,8 @@ Pièges connus : voir la note mémoire (`docker compose exec` dans un script env
 | Écran de connexion | `shared/Login.jsx` |
 | Une nouvelle table ou colonne | `db/schema.sql` (ALTER … IF NOT EXISTS), puis export/import si elle doit voyager (`restaurant-export.js` / `restaurant-import.js`) |
 | Ajouter un restaurant | §3 et §5 ; aucun code à écrire |
+| Limites anti-robot, blocage, fausse commande | `src/rateLimit.js`, `src/orders.js` (`markSpam`, `validPhone`), `src/index.js` |
+| Écran de supervision (alertes, graphiques, technique) | `onyx-order-api/ops/` (page), `src/ops.js` (données), `src/metrics.js`, `src/presence.js`, `src/events.js` |
 | Un restaurant précis | sa carte, ses options et ses photos par fichiers de `data/` ; jamais du code spécifique |
 
 ## 7 bis. Livraison par coursiers Uber (option)
@@ -102,8 +104,24 @@ Pour les restaurants sans livreur : `onyx-order-api/src/uberDirect.js`, activé 
 - **Suivi client** : la réponse de `/orders/:token` ne contient que ce que la page affiche (liste blanche), `Cache-Control: no-store`, page non indexée et sans referrer.
 - **Sessions** : jeton signé HS256 ; changer un mot de passe déconnecte les anciennes sessions (`users.token_version`, déclencheur en base). Le flux cuisine (SSE) utilise un ticket à usage unique (`POST /api/admin/stream-ticket`), jamais le jeton dans l'adresse : **API et écran cuisine doivent être déployés ensemble**.
 - **En-têtes** : API (`nosniff`, `X-Frame-Options: DENY`, CSP stricte, HSTS derrière HTTPS) et site (`next.config.mjs`), en plus de Caddy.
-- **Supervision Onyx (réservée à l'éditeur)** : `<site>/api/ops/` (`src/ops.js`, page dans `onyx-order-api/ops/`), clé `OPS_KEY` du `.env` (32 caractères min ; absente = 404). Affiche alertes, commandes du jour par restaurant, visiteurs en ce moment (`src/presence.js`, signal anonyme du site toutes les 30 s via `web/lib/Presence.js`, sans cookie), écrans cuisine ouverts, événements de sécurité (`src/events.js`, en mémoire), dernières commandes, connexions (table `login_log`), système (mémoire, base, e-mails).
 - **Alerte grosse commande** : à partir de 90 € (`BIG_ORDER_CENTS` dans `cuisine/src/App.jsx`), sirène et bandeau rouge en cuisine.
+
+## 7 quater. Supervision Onyx (réservée à l'éditeur, jamais au restaurateur)
+
+Adresse : `<site du restaurant>/api/ops/` (ex. https://nsgrill.byonyx.fr/api/ops/, https://commande.byonyx.fr/api/ops/ ; en local http://localhost:4000/api/ops/).
+
+- **Accès** : clé `OPS_KEY` du `.env` de l'installation (32 caractères min., une clé par restaurant). Sans clé configurée, toutes les adresses `/api/ops` répondent 404. Mauvaise clé : refus, 20 essais par minute et par IP. La clé n'est gardée que dans l'onglet (sessionStorage). Lire la clé d'un restaurant : `ssh onyx "sudo grep OPS_KEY /srv/onyx/deploy/restaurants/<slug>/.env"`.
+- **Fichiers** : page `onyx-order-api/ops/` (`index.html`, `app.css`, `app.js` ; aucune donnée dedans), données `src/ops.js` (`GET /api/ops/data`), mesures `src/metrics.js` (middleware sur toutes les requêtes sauf `/api/ops`), présence `src/presence.js` (+ `web/lib/Presence.js` côté site), événements `src/events.js`, connexions table `login_log`.
+- **Ce qu'elle montre** (actualisé toutes les 10 s) :
+  - alertes (CRIT / ATTN / INFO) : commandes en attente > 10 min, commandes sans écran cuisine ouvert, erreurs serveur, e-mails en échec ou bloqués, tentatives anti-robot, appels en masse (5 dernières minutes), taux d'erreur > 10 %, API lente, mode démo ;
+  - par restaurant : commandes et chiffre d'affaires du jour, en attente, en cours, annulées, clients bloqués, dernière commande ;
+  - présence : visiteurs du site en ce moment (carte / panier / suivi), courbe sur la dernière heure, visites en cours (durée, pages vues, appareil, inactivité), durée moyenne et médiane des visites terminées ;
+  - écrans cuisine ouverts (compte, appareil, depuis quand) ;
+  - technique API : requêtes / minute, requêtes sur 1 h, taux d'erreur, temps de réponse p95, trafic minute par minute (réussies / 4xx / 5xx), appels les plus fréquents par route (nombre, part, moyenne, p95, max, 4xx, 5xx), adresses les plus actives sur 5 min avec pic par minute, journal des erreurs API ;
+  - flux sécurité (piège rempli, limites atteintes, client bloqué, requêtes mal formées, connexions refusées, fausses commandes, appels en masse), connexions cuisine / back-office, dernières commandes, système (mémoire, base, e-mails, SMTP, anti-robot).
+- **Appels en masse** : alerte quand une adresse dépasse `OPS_BURST_IP_PER_MIN` (défaut 120 / min) ou tout le trafic `OPS_BURST_TOTAL_PER_MIN` (défaut 1 500 / min).
+- **Vie privée** : visiteurs anonymes (identifiant tiré au hasard à l'ouverture de l'onglet, en mémoire, ni cookie ni nom) ; adresses IP raccourcies à l'affichage (`92.184.10.x`). Mesures, événements et visites en mémoire : remis à zéro à chaque redémarrage de l'API (donc à chaque mise en ligne). Seul l'historique des connexions (`login_log`) est en base : **durée de conservation à décider** (RGPD).
+- **Sécurité de la page** : CSP stricte (aucun script externe), tout texte affiché via `textContent`, page non indexée, jamais en cache.
 
 ## 8. Ce qui reste à construire
 

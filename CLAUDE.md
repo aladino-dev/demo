@@ -18,6 +18,11 @@ Poste : Windows, Node.js 24, **pas de Docker**, PowerShell dans VS Code.
   - `cuisine/` Vite + React (port 5173), `admin/` Vite + React (port 5174), code commun dans `shared/`.
 - `docker-compose.yml` + `deploy/` : serveur OVH (pas utilisé en local, Docker absent de ce PC). **Décision (04/11/2026) : un restaurant = une installation séparée** (base, API, site, limites CPU/mémoire, ports, sauvegarde) pour qu'un gros client ou un incident n'affecte pas les autres. `deploy/new-restaurant.mjs` prépare le `.env`, `onyx-order-api/scripts/create-restaurant.js` crée le restaurant et son propriétaire. Produit destiné à être **vendu** : une démo en ligne attractive est à prévoir.
 
+## Sécurité et supervision (28-29/11/2026)
+- Anti-robot (limites par IP, piège, téléphone plausible, 2 commandes en attente max par téléphone, 60 articles max), fausse commande en cuisine (menu « ••• » → annulation + blocage), clients bloqués dans l'admin, alerte cuisine ≥ 90 €. Détails : `docs/ARCHITECTURE.md` §7 ter.
+- **Supervision Onyx** réservée à Alaeddine : `<site>/api/ops/`, clé `OPS_KEY` (`.env` local ; sur le serveur `deploy/restaurants/<slug>/.env`, une clé par restaurant). Jamais affichée dans le chat. Style « tableau de bord tactique » sombre/cyan voulu : ne pas l'appauvrir. Détails : `docs/ARCHITECTURE.md` §7 quater.
+- Cloudflare Turnstile codé mais désactivé (pas de clés) : à activer à la vraie mise en service.
+
 ## Documents
 - `docs/SPEC-BACKOFFICE.md` : spécification du back-office à construire (principes, écrans, API, ordre de réalisation, critères de réussite).
 - `docs/ARCHITECTURE.md` : architecture, outils génériques (`menu:csv`, `menu:options`, `menu:photos`, `menu:import-photos`, export/import de restaurant), test local, déploiement et « où modifier quoi ». **À mettre à jour à chaque changement d'architecture.**

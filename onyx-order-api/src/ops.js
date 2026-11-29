@@ -4,6 +4,7 @@ import path from 'node:path';
 import express from 'express';
 import { q, ROOT } from './db.js';
 import { eventsSnapshot } from './events.js';
+import { metricsSnapshot } from './metrics.js';
 
 /**
  * Supervision Onyx : écran réservé à l'éditeur (Alaeddine), jamais aux restaurateurs.
@@ -26,6 +27,13 @@ const shortIp = (ip) => {
   const v4 = String(ip || '').replace(/^::ffff:/, '');
   if (/^\d+\.\d+\.\d+\.\d+$/.test(v4)) return v4.split('.').slice(0, 2).join('.') + '.x.x';
   return v4 ? v4.split(':').slice(0, 3).join(':') + ':…' : '';
+};
+
+// Partie technique : un chiffre de plus (« 92.184.10.x ») pour distinguer deux adresses voisines lors d'une attaque
+const midIp = (ip) => {
+  const v4 = String(ip || '').replace(/^::ffff:/, '');
+  if (/^\d+\.\d+\.\d+\.\d+$/.test(v4)) return v4.split('.').slice(0, 3).join('.') + '.x';
+  return shortIp(ip);
 };
 
 export function opsRouter({ rateLimit, wrap, snapshot }) {
@@ -90,7 +98,8 @@ export function opsRouter({ rateLimit, wrap, snapshot }) {
         captcha: Boolean(process.env.TURNSTILE_SECRET_KEY),
         ignore_hours: String(process.env.IGNORE_HOURS || '').toLowerCase() === 'true',
       },
-      events: (({ recent: ev, ...rest }) => ({ ...rest, recent: ev.map((e) => ({ ...e, ip: shortIp(e.ip) })) }))(eventsSnapshot()),
+      events: (({ recent: ev, ...rest }) => ({ ...rest, recent: ev.map((e) => ({ ...e, ip: midIp(e.ip) })) }))(eventsSnapshot()),
+      api: (({ topIps, errors, ...rest }) => ({ ...rest, topIps: topIps.map((x) => ({ ...x, ip: midIp(x.ip) })), errors: errors.map((e) => ({ ...e, ip: midIp(e.ip) })) }))(metricsSnapshot()),
     });
   }));
   return r;

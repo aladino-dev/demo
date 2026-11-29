@@ -17,6 +17,7 @@ import { verifyCaptcha } from './captcha.js';
 import { ping, screenOpened, snapshot, device } from './presence.js';
 import { opsRouter } from './ops.js';
 import { recordEvent } from './events.js';
+import { metricsMiddleware } from './metrics.js';
 import { bus, createOrder, markSpam,getOrder, listOrders, setStatus, OrderError, findZone } from './orders.js';
 
 dotenv.config({ path: path.join(ROOT, '.env') });
@@ -30,6 +31,7 @@ if (process.env.NODE_ENV === 'production' && SECRET === 'change-moi-en-local') {
 await connect();
 const app = express();
 app.set('trust proxy', 1);
+app.use(metricsMiddleware); // mesures techniques (appels, temps de réponse, erreurs, appels en masse) : écran de supervision
 app.use(express.json({ limit: '200kb', verify: (req, res, buf) => { if (req.originalUrl.startsWith('/api/uber/')) req.rawBody = buf; } }));
 const origins = (process.env.CORS_ORIGINS || '').split(',').map((s) => s.trim()).filter(Boolean);
 app.use(cors({ origin: origins.length ? origins : true }));
@@ -141,7 +143,7 @@ app.get('/api/r/:slug/orders/:token', limitTracking, wrap(restaurant), wrap(asyn
 // Visiteur du site présent (anonyme, toutes les 30 s) : sert au compteur « en ce moment » du back-office
 const limitPresence = rateLimit({ name: 'presence', max: 20, windowMs: MIN });
 app.post('/api/r/:slug/presence', limitPresence, wrap(restaurant), (req, res) => {
-  if (!ping(req.body?.id, req.body?.page)) return res.status(400).end();
+  if (!ping(req.body?.id, req.body?.page, req.get('user-agent'))) return res.status(400).end();
   res.status(204).end();
 });
 

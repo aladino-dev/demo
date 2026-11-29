@@ -59,6 +59,41 @@
 
       <section id="restos" class="grid restos"></section>
 
+      <h2 class="section-title">Technique · API</h2>
+      <section id="techKpis" class="tech-kpis"></section>
+
+      <section class="grid two">
+        <article class="panel">
+          <h2>Trafic API · 60 dernières minutes <small id="trafficLegend"></small></h2>
+          <svg id="traffic" class="traffic" viewBox="0 0 600 170" aria-hidden="true"></svg>
+          <ul class="mini-legend"><li><i class="l-ok"></i>Réussies</li><li><i class="l-4"></i>Erreurs client (4xx)</li><li><i class="l-5"></i>Erreurs serveur (5xx)</li></ul>
+        </article>
+        <article class="panel">
+          <h2>Adresses les plus actives · 5 min <small id="burstRule"></small></h2>
+          <p id="ipEmpty" class="empty">Aucun trafic sur les 5 dernières minutes.</p>
+          <ul id="topIps" class="ipbars"></ul>
+        </article>
+      </section>
+
+      <article class="panel">
+        <h2>Appels API les plus fréquents <small id="routesTotal"></small></h2>
+        <div class="table-wrap"><table id="routes"><thead><tr><th>Route</th><th class="num">Appels</th><th class="num">Part</th><th class="num">Moyenne</th><th class="num">p95</th><th class="num">Max</th><th class="num">4xx</th><th class="num">5xx</th></tr></thead><tbody></tbody></table></div>
+        <p id="routesEmpty" class="empty">Aucun appel mesuré depuis le démarrage.</p>
+      </article>
+
+      <section class="grid two">
+        <article class="panel">
+          <h2>Erreurs API <span id="errCount" class="badge">0</span></h2>
+          <p id="errEmpty" class="empty">Aucune erreur depuis le démarrage.</p>
+          <ol id="apiErrors" class="log"></ol>
+        </article>
+        <article class="panel">
+          <h2>Visites en cours <small id="sessStats"></small></h2>
+          <p id="sessEmpty" class="empty">Personne sur le site en ce moment.</p>
+          <div class="table-wrap"><table id="sessions"><thead><tr><th>Page</th><th class="num">Durée</th><th class="num">Pages</th><th>Appareil</th><th class="num">Inactif</th></tr></thead><tbody></tbody></table></div>
+        </article>
+      </section>
+
       <section class="grid two">
         <article class="panel">
           <h2>Commandes par heure <small id="hoursTotal"></small></h2>

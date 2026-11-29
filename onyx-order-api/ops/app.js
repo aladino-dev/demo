@@ -117,6 +117,18 @@
     const attacks = (c.honeypot || 0) + (c.captcha || 0) + (c.rate_limit || 0) + (c.blocked_order || 0) + (c.bad_request || 0) + (c.webhook_refused || 0);
     if (attacks) a.push(['warn', `${attacks} tentative(s) bloquée(s) par l'anti-robot`]);
     if ((c.login_failed || 0) >= 5) a.push(['warn', `${c.login_failed} connexions refusées`]);
+    // technique : appels en masse récents (5 min), taux d'erreur et lenteur sur la dernière heure
+    const fiveMin = Date.now() - 5 * 60000;
+    for (const e of d.events.recent) {
+      if ((e.type === 'burst_ip' || e.type === 'burst_total') && new Date(e.at) > fiveMin) a.push(['bad', `${e.label} ${e.ip ? `(${e.ip}) ` : ''}: ${e.detail}`]);
+    }
+    const api = d.api;
+    if (api) {
+      const errs = api.lastHour.e4 + api.lastHour.e5;
+      if (api.lastHour.e5) a.push(['bad', `${api.lastHour.e5} erreur(s) serveur (5xx) sur la dernière heure`]);
+      if (api.lastHour.n >= 50 && errs / api.lastHour.n > 0.1) a.push(['warn', `Taux d'erreur élevé : ${Math.round((errs / api.lastHour.n) * 100)} % des appels de la dernière heure`]);
+      if (api.p95 > 1500) a.push(['warn', `API lente : 95 % des réponses en moins de ${api.p95} ms`]);
+    }
     if (d.system.ignore_hours) a.push(['info', 'Mode démo : horaires ignorés (IGNORE_HOURS=true)']);
     if (!d.system.captcha) a.push(['info', 'Anti-robot Cloudflare inactif (prévu à la mise en service)']);
     const serious = a.filter(([t]) => t === 'bad' || t === 'warn').length;
@@ -182,6 +194,97 @@
     $(emptyId).hidden = items.length > 0;
   }
 
+  // ---------- Section technique ----------
+  const PAGE = { menu: 'Carte', cart: 'Panier', tracking: 'Suivi' };
+  const secs = (s) => (s < 60 ? `${s} s` : s < 3600 ? `${Math.floor(s / 60)} min ${String(s % 60).padStart(2, '0')}` : `${Math.floor(s / 3600)} h ${String(Math.floor((s % 3600) / 60)).padStart(2, '0')}`);
+  const msTxt = (ms) => (ms >= 1000 ? `${(ms / 1000).toFixed(1).replace('.', ',')} s` : `${ms} ms`);
+
+  function technical(d) {
+    const api = d.api;
+    const ss = d.sessions || {};
+    if (!api) return;
+    const errs = api.lastHour.e4 + api.lastHour.e5;
+    const rate = api.lastHour.n ? Math.round((errs / api.lastHour.n) * 1000) / 10 : 0;
+    const kpi = (label, value, sub, tone) => { const x = el('div', `kpi${tone ? ' ' + tone : ''}`); x.append(el('span', null, label), el('b', null, value)); if (sub) x.append(el('small', null, sub)); return x; };
+    $('techKpis').replaceChildren(
+      kpi('Requêtes / minute', String(api.rpm), `seuil alerte ${api.thresholds.total}`, api.rpm > api.thresholds.total ? 'bad' : 'hot'),
+      kpi('Requêtes · 1 h', String(api.lastHour.n), `${api.totalCalls} depuis le démarrage`),
+      kpi("Taux d'erreur · 1 h", `${String(rate).replace('.', ',')} %`, `${api.lastHour.e4} en 4xx · ${api.lastHour.e5} en 5xx`, api.lastHour.e5 ? 'bad' : rate > 10 ? 'warn' : ''),
+      kpi('Temps de réponse p95', msTxt(api.p95), '95 % des réponses plus rapides', api.p95 > 1500 ? 'warn' : ''),
+      kpi('Sessions actives', String(d.visitors.total), d.visitors.total ? `durée moyenne ${secs(ss.avg_live_s || 0)}` : 'personne en ligne', d.visitors.total ? 'hot' : ''),
+      kpi('Visites terminées · 1 h', String(ss.ended_last_hour || 0), ss.ended_last_hour ? `moyenne ${secs(ss.avg_ended_s)} · médiane ${secs(ss.median_ended_s)}` : 'pas encore de mesure'),
+    );
+
+    // trafic minute par minute : barres empilées réussies / 4xx / 5xx
+    const t = $('traffic');
+    t.replaceChildren();
+    const W = 600; const top = 12; const base = 146; const bw = W / 60;
+    const max = Math.max(...api.timeline.map((m) => m.n), 5);
+    for (const f of [0.5, 1]) {
+      const y = base - (base - top) * f;
+      t.append(svg('line', { class: 'grid-l', x1: 0, y1: y, x2: W, y2: y }), svg('text', { class: 'ylab', x: 2, y: y - 3 }, String(Math.round(max * f))));
+    }
+    t.append(svg('line', { class: 'base', x1: 0, y1: base + 0.5, x2: W, y2: base + 0.5 }));
+    api.timeline.forEach((m, i) => {
+      const x = i * bw + 1; const w = bw - 2;
+      const ok = m.n - m.e4 - m.e5;
+      let y = base;
+      for (const [cls, n] of [['ok', ok], ['e4', m.e4], ['e5', m.e5]]) {
+        if (!n) continue;
+        const h = (n / max) * (base - top);
+        y -= h;
+        const r = svg('rect', { class: cls, x: x.toFixed(1), y: y.toFixed(1), width: w.toFixed(1), height: Math.max(h, 1).toFixed(1) });
+        r.append(svg('title', {}, `${hm(m.t)} : ${m.n} requête(s) · ${m.e4} en 4xx · ${m.e5} en 5xx · moyenne ${m.avg} ms`));
+        t.append(r);
+      }
+      if (i % 10 === 0 || i === 59) t.append(svg('text', { class: 'axis', x: i === 0 ? 0 : i === 59 ? W : (x + w / 2).toFixed(1), y: base + 16, 'text-anchor': i === 0 ? 'start' : i === 59 ? 'end' : 'middle' }, i === 59 ? 'maint.' : hm(m.t)));
+    });
+    $('trafficLegend').textContent = `pic ${Math.max(...api.timeline.map((m) => m.n))} / min`;
+
+    // adresses les plus actives (barres), en rouge au-delà du seuil d'appels en masse
+    $('burstRule').textContent = `alerte au-delà de ${api.thresholds.ip} / min`;
+    const ipMax = Math.max(...api.topIps.map((x) => x.n5), 1);
+    $('topIps').replaceChildren(...api.topIps.map((x) => {
+      const li = el('li', x.peak > api.thresholds.ip ? 'hot' : '');
+      const bar = el('div', 'bar'); const fillBar = el('i'); fillBar.style.width = `${(x.n5 / ipMax) * 100}%`; bar.append(fillBar);
+      const info = el('span', null, `${x.n5} · pic ${x.peak}/min`);
+      info.title = `${x.n5} requêtes sur 5 min · pic ${x.peak} en une minute · ${x.n1} cette minute`;
+      li.append(el('span', null, x.ip || '?'), bar, info);
+      return li;
+    }));
+    $('topIps').hidden = !api.topIps.length;
+    $('ipEmpty').hidden = api.topIps.length > 0;
+
+    // appels les plus fréquents
+    $('routesTotal').textContent = `${api.totalCalls} appels mesurés`;
+    $('routes').tBodies[0].replaceChildren(...api.routes.map((r) => {
+      const tr = el('tr');
+      const share = el('td', 'num', `${Math.round((r.n / Math.max(api.totalCalls, 1)) * 100)} %`);
+      const sb = el('span', 'share'); const si = el('i'); si.style.width = `${(r.n / Math.max(api.routes[0]?.n || 1, 1)) * 100}%`; sb.append(si); share.append(sb);
+      tr.append(el('td', null, r.route), el('td', 'num', String(r.n)), share, el('td', 'num', msTxt(r.avg)),
+        el('td', `num${r.p95 > 1500 ? ' warn' : ''}`, msTxt(r.p95)), el('td', 'num', msTxt(r.max)),
+        el('td', `num${r.s4 ? ' warn' : ''}`, String(r.s4)), el('td', `num${r.s5 ? ' bad' : ''}`, String(r.s5)));
+      return tr;
+    }));
+    $('routes').hidden = !api.routes.length;
+    $('routesEmpty').hidden = api.routes.length > 0;
+
+    // dernières erreurs
+    $('errCount').textContent = api.errors.length;
+    logList('apiErrors', 'errEmpty', api.errors.map((e) => [e.at, `${e.status} ${e.route}`, `${e.ms} ms · ${e.ip}`, e.status >= 500 ? 'bad' : 'warn']));
+
+    // visites en cours
+    $('sessStats').textContent = ss.longest_s ? `plus longue ${secs(ss.longest_s)}` : '';
+    const live = ss.live || [];
+    $('sessions').tBodies[0].replaceChildren(...live.map((s) => {
+      const tr = el('tr');
+      tr.append(el('td', null, PAGE[s.page] || s.page), el('td', 'num', secs(s.duration_s)), el('td', 'num', String(s.pages)), el('td', null, s.device || ''), el('td', 'num', s.idle_s < 35 ? 'actif' : secs(s.idle_s)));
+      return tr;
+    }));
+    $('sessions').hidden = !live.length;
+    $('sessEmpty').hidden = live.length > 0;
+  }
+
   function showLogin(msg = '') {
     clearInterval(timer);
     $('board').hidden = true;
@@ -215,6 +318,7 @@
     alerts(d);
     vitals(d);
     restaurants(d);
+    technical(d);
 
     $('vTotal').textContent = d.visitors.total;
     $('vMenu').textContent = d.visitors.menu;

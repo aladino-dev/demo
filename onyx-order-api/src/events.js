@@ -17,6 +17,8 @@ export const LABELS = {
   bad_request: 'Requête mal formée',
   webhook_refused: 'Webhook Uber refusé (signature)',
   spam_marked: 'Fausse commande signalée en cuisine',
+  burst_ip: 'Appels en masse (une adresse)',
+  burst_total: 'Pic de trafic sur l’API',
   server_error: 'Erreur serveur',
 };
 

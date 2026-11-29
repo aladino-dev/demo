@@ -45,5 +45,12 @@ docker compose -p onyx-fastcamion --env-file deploy/restaurants/fastcamion/.env 
 - `https://demo.byonyx.fr` affiche la carte ; `/admin` le back-office ; `/cuisine` l'écran cuisine.
 - Passer une commande test, la voir arriver sur l'écran cuisine.
 
+## 4 bis. Clés propres à chaque restaurant (dans `deploy/restaurants/<slug>/.env`, jamais dans Git ni dans le chat)
+- `OPS_KEY` : clé de la supervision Onyx (`<site>/api/ops/`), réservée à l'éditeur. Créée automatiquement par `new-restaurant.mjs` ; pour une installation plus ancienne : `printf 'OPS_KEY=%s
+' "$(openssl rand -base64 36 | tr '+/' '-_' | tr -d '=
+')" | sudo tee -a deploy/restaurants/<slug>/.env`, puis `up -d`. Pour la lire : `ssh onyx "sudo grep OPS_KEY /srv/onyx/deploy/restaurants/<slug>/.env"`.
+- `TURNSTILE_SITE_KEY` / `TURNSTILE_SECRET_KEY` : anti-robot Cloudflare de la page commande (vides = désactivé ; à activer à la mise en service réelle).
+- Après une mise à jour qui touche l'écran cuisine ou son flux en direct : **recharger les écrans cuisine ouverts** (l'API et le site doivent toujours être reconstruits ensemble).
+
 ## 5. Sauvegarde
 `crontab -e` puis : `15 3 * * * cd /srv/onyx && bash deploy/backup.sh fastcamion`
